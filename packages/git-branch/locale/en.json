@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "title": "Git branch",
+    "description": "Shows the current git branch under the composer and switches or creates branches."
+  },
+  "picker": {
+    "search": "Search branches...",
+    "local": "Local",
+    "remote": "Remote",
+    "create": "Create branch",
+    "createFrom": "Create a branch from {branch}",
+    "branchName": "Branch name",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "noMatches": "No matching branches",
+    "notRepo": "Not a git repository",
+    "noLocal": "No local branches (current: {branch})",
+    "pill": "Branch {branch}",
+    "pillAction": "Current branch {branch}. Click to switch"
+  }
+}

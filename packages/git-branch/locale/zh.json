@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "title": "Git 分支",
+    "description": "在输入框下方显示当前 git 分支，并支持切换或新建分支。"
+  },
+  "picker": {
+    "search": "搜索分支...",
+    "local": "本地",
+    "remote": "远程",
+    "create": "新建分支",
+    "createFrom": "从 {branch} 新建分支",
+    "branchName": "分支名",
+    "cancel": "取消",
+    "confirm": "确定",
+    "noMatches": "没有匹配的分支",
+    "notRepo": "不是 git 仓库",
+    "noLocal": "没有本地分支（当前 {branch}）",
+    "pill": "分支 {branch}",
+    "pillAction": "当前分支 {branch}，点击切换"
+  }
+}

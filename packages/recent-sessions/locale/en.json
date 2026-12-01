@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "title": "Recent sessions",
+    "description": "Lists recently updated sessions at the top of the sidebar so several sessions can be switched quickly."
+  },
+  "section": {
+    "recent": "Recent"
+  }
+}

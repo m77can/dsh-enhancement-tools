@@ -1,0 +1,12 @@
+{
+  "name": "dsh-enhancement-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A collection of DeepSeek Harness enhancement plugins. Each package under packages/ is one installable DSH bundle.",
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}
