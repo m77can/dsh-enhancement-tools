@@ -61,3 +61,23 @@ branches from a picker. Hidden when the workspace has no git repository.
   window focus and visibility also refresh.
 - The command's own chat row renders nothing (`conversation.chat.commandview`), so switching leaves
   no echo in the conversation.
+
+### `recent-sessions`
+
+Lists recently updated sessions across every workspace at the head of the sidebar, so switching
+between several concurrent sessions does not mean walking each workspace tree.
+
+- The list mounts into the workspace list through the renderer's own `data-slot` marker for
+  `sidebar.workspaces`, as the first child of its scroll box. A `MutationObserver` re-places the node
+  when the sidebar re-renders, and the section hides itself while the list is being searched.
+- Rows follow the shipped session row: 32px, the same 16px leading cell, the host's relative time
+  keys, and the shipped hover card. The state dot uses the host's own priority — a pending
+  interaction, then a running turn, then an unread completion — and draws no mark when a session is
+  idle, as the host does.
+- Data comes from the Client services rather than slot props: `ctx.sessions.list` for the sessions,
+  `ctx.workspaces.list` for the archive set, and `ctx.uiSession.pendingInteractions` for the states.
+  Subagent sessions (`origin: 'subagent'`) and blank sessions are left out.
+- Five rows are shown collapsed and at most fifteen expanded; the toggle names how many more
+  expanding would add, not the whole matching set.
+- Opening a row also reveals it in the tree, expanding the owning workspace by its id when it is
+  folded.
