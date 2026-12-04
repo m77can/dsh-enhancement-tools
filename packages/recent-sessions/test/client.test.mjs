@@ -148,18 +148,31 @@ assert.ok(/style\.textContent = CSS/.test(SOURCE), 'the stylesheet is installed 
   const registered = []
   factory.apply({
     uiWorkspace: { openSession() {} },
-    locale: { bind: () => (key) => key, getLocale: () => ({ active: 'zh-CN' }) },
+    locale: {
+      bind: () => (key) => key,
+      getLocale: () => ({ active: 'zh-CN' }),
+      register: () => () => {},
+    },
     effect: (fn) => fn(),
     slots: {
-      inject: (key, callback) => { assert.equal(key, 'shell.overlay'); callback() },
+      inject: (key, callback) => {
+        assert.ok(key === 'shell.overlay' || key === 'settings.section', `unexpected slot ${key}`)
+        callback()
+      },
       register: (options, component) => registered.push({ options, component }),
     },
   })
-  assert.equal(registered.length, 1)
-  assert.equal(registered[0].options.id, 'recent-sessions')
-  assert.equal(registered[0].options.name, 'shell.overlay')
+  // The list seat and the plugin's own settings page.
+  assert.equal(registered.length, 2)
+  const seat = registered.find((entry) => entry.options.name === 'shell.overlay')
+  const settings = registered.find((entry) => entry.options.name === 'settings.section')
+  assert.ok(seat !== undefined && settings !== undefined, 'both slots registered')
+  assert.equal(settings.options.id, 'recent-sessions')
   // given: a seat without the selector hooks, then: nothing renders and no throw
-  assert.equal(registered[0].component({}), null)
+  assert.equal(seat.component({}), null)
+  // given: the settings page, then: it renders the one preference row
+  const page = settings.component({ text: (key) => key })
+  assert.notEqual(page, null)
 }
 
 // Rows carry no action buttons: the row is the only action.
@@ -190,11 +203,11 @@ assert.ok(!/CLOCK, 'Recent'/.test(SOURCE), 'the heading is not a literal in the 
 assert.ok(!/Show less/.test(SOURCE), 'no literal collapse label')
 assert.ok(!/\}\s*more`/.test(SOURCE), 'no literal expand label')
 assert.ok(/sessions\.expand/.test(SOURCE) && /sessions\.collapse/.test(SOURCE), 'expander uses host keys')
-assert.ok(/startsWith\('zh'\)/.test(SOURCE), 'the heading resolves per locale')
-// `getLocale()` returns a snapshot whose active id is `active`; reading `.id`
-// yields undefined and takes the whole seat down.
-assert.ok(/getLocale\(\)\.active/.test(SOURCE), 'reads the active locale id')
-assert.ok(!/getLocale\(\)\.id\b/.test(SOURCE), 'no invented snapshot field')
+// The heading and the settings copy come from the plugin's own registered
+// namespace; a bundle's `locale/*.json` is only what Plugin Manager lists.
+assert.ok(/locale\.register\('recent-sessions'/.test(SOURCE), 'registers its namespace')
+assert.ok(/own\('section\.title'\)/.test(SOURCE), 'the heading resolves through it')
+assert.ok(/settings\.revealTitle/.test(SOURCE) && /settings\.revealDesc/.test(SOURCE), 'settings copy exists')
 
 // The section is capped at fifteen whatever the total, and the count names what
 // expanding would add rather than every match.
@@ -218,5 +231,10 @@ assert.ok(/workspace\.sessionIds\.includes\(sessionId\)/.test(SOURCE),
 
 // A subagent Session belongs to its parent's work, not to a switch list.
 assert.ok(/summary\.origin === 'subagent'\) continue/.test(SOURCE), 'subagent sessions are skipped')
+
+// The reveal preference defaults to on, persists, and gates the jump.
+assert.ok(/getItem\(REVEAL_KEY\) !== 'off'/.test(SOURCE), 'reveal defaults on')
+assert.ok(/setItem\(REVEAL_KEY/.test(SOURCE), 'the choice persists')
+assert.ok(/if \(reveal\) revealInTree/.test(SOURCE), 'the jump is gated by it')
 
 console.log('recent-sessions client ok')

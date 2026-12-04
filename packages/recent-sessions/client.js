@@ -42,6 +42,21 @@ window.__ModuleLoader__.load({
 .dsRecentHead{display:flex;align-items:center;gap:6px;box-sizing:border-box;height:28px;
   padding:0 10px;color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:500;line-height:16px}
 .dsRecentHead svg{flex:none}
+.dsRecentSettings{padding:4px 20px 20px}
+.dsRecentSettingRow{display:flex;align-items:center;justify-content:space-between;
+  gap:16px;padding:12px 0}
+.dsRecentSettingText{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dsRecentSettingTitle{font-size:13px;color:var(--dsw-alias-label-primary)}
+.dsRecentSettingDesc{font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.dsRecentSwitch{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;
+  width:32px;height:18px;padding:2px;border:none;border-radius:999px;cursor:pointer;
+  background:var(--dsw-alias-border-l2);transition:background .15s ease}
+.dsRecentSwitch[data-on=true]{background:var(--dsw-alias-state-success-primary)}
+.dsRecentSwitchKnob{width:14px;height:14px;border-radius:50%;background:#fff;
+  transition:transform .15s ease}
+.dsRecentSwitch[data-on=true] .dsRecentSwitchKnob{transform:translateX(14px)}
+.dsRecentSwitch:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color);
+  outline-offset:2px}
 .dsRecentList{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}
 .dsRecentRow{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;
   min-height:32px;padding:0 8px;border:none;border-radius:var(--dsw-radius-md);
@@ -281,8 +296,62 @@ window.__ModuleLoader__.load({
       for (const listener of expandedStore.listeners) listener()
     }
 
+    /**
+     * Whether opening a row also reveals it in the tree. Some profiles grow too
+     * many workspaces for that to be welcome, so the choice persists per page.
+     */
+    const REVEAL_KEY = 'recent-sessions.reveal'
+    const revealStore = {
+      value: (() => {
+        try {
+          return localStorage.getItem(REVEAL_KEY) !== 'off'
+        } catch {
+          return true
+        }
+      })(),
+      listeners: new Set(),
+    }
+
+    function useReveal() {
+      return React.useSyncExternalStore(
+        (listener) => {
+          revealStore.listeners.add(listener)
+          return () => revealStore.listeners.delete(listener)
+        },
+        () => revealStore.value,
+      )
+    }
+
+    function toggleReveal() {
+      revealStore.value = !revealStore.value
+      try {
+        localStorage.setItem(REVEAL_KEY, revealStore.value ? 'on' : 'off')
+      } catch {}
+      for (const listener of revealStore.listeners) listener()
+    }
+
+    /** The plugin's settings page: one preference, applied to every row. */
+    function SettingsSection({ text: sectionText }) {
+      const reveal = useReveal()
+      return h('div', { className: 'dsRecentSettings' },
+        h('div', { className: 'dsRecentSettingRow' },
+          h('div', { className: 'dsRecentSettingText' },
+            h('div', { className: 'dsRecentSettingTitle' }, sectionText('settings.revealTitle')),
+            h('div', { className: 'dsRecentSettingDesc' }, sectionText('settings.revealDesc'))),
+          h('button', {
+            type: 'button',
+            className: 'dsRecentSwitch',
+            'data-on': reveal,
+            role: 'switch',
+            'aria-checked': reveal,
+            'aria-label': sectionText('settings.revealTitle'),
+            onClick: toggleReveal,
+          }, h('span', { className: 'dsRecentSwitchKnob' }))))
+    }
+
     function RecentSessions({ useSessions, useSessionStatus, useWorkspaces, openSession, currentId, t, title }) {
       const expanded = useExpanded()
+      const reveal = useReveal()
       const [now, setNow] = useState(() => Date.now())
       const list = useSessions((snapshot) => snapshot)
       const archivedIds = useWorkspaces((snapshot) => snapshot.archivedSessionIds)
@@ -344,7 +413,7 @@ window.__ModuleLoader__.load({
               'data-current': row.id === currentId,
               onClick: () => {
                 openSession(row.id)
-                revealInTree(row.id, workspaces)
+                if (reveal) revealInTree(row.id, workspaces)
               },
               onMouseEnter: (event) => openCard(row, state, event.currentTarget),
               onMouseLeave: closeCard,
@@ -444,17 +513,32 @@ window.__ModuleLoader__.load({
         // The heading is the one word the host has no key for. It resolves from
         // the active locale directly: registering a namespace throws when a
         // reload happens while the previous generation still owns it.
-        const heading = () => {
-          const id = ctx.locale.getLocale().active
-          if (id.startsWith('zh')) return '最近'
-          if (id.startsWith('ja')) return '最近'
-          if (id.startsWith('es')) return 'Recientes'
-          if (id.startsWith('fr')) return 'Récents'
-          if (id.startsWith('de')) return 'Zuletzt'
-          if (id.startsWith('ru')) return 'Недавние'
-          if (id.startsWith('pt')) return 'Recentes'
-          return 'Recent'
+        // The plugin's own words: the section heading and its settings page.
+        const TEXT = {
+          zh: {
+            'section.title': '最近',
+            'settings.revealTitle': '跳转到会话位置',
+            'settings.revealDesc': '点击最近会话时，在工作区列表里滚动到该会话并展开它所在的目录。',
+          },
+          en: {
+            'section.title': 'Recent',
+            'settings.revealTitle': 'Jump to the session',
+            'settings.revealDesc': 'When opening a recent session, scroll the workspace list to it and expand its folder.',
+          },
         }
+        // One effect owns both locales, so a teardown removes both and a reload
+        // cannot leave one behind holding the namespace.
+        ctx.effect(() => {
+          const disposeZh = ctx.locale.register('recent-sessions', 'zh', TEXT.zh)
+          const disposeEn = ctx.locale.register('recent-sessions', 'en', TEXT.en)
+          return () => {
+            disposeEn()
+            disposeZh()
+          }
+        })
+        const own = ctx.locale.bind('recent-sessions')
+        const heading = () => own('section.title')
+        const sectionText = (key) => own(key)
 
         const style = document.createElement('style')
         style.dataset.plugin = '@local/recent-sessions'
@@ -491,6 +575,14 @@ window.__ModuleLoader__.load({
           id: 'recent-sessions',
           order: 100,
         }, Seat))
+
+        // The plugin's own settings page, beside the other feature plugins'.
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'recent-sessions',
+          order: 50,
+          label: () => heading(),
+        }, (props) => h(SettingsSection, { ...props, text: sectionText })))
       },
     }
   },
